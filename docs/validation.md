@@ -1078,10 +1078,11 @@ Go's `regexp` syntax doesn't support look-around or backreferences.
 | `Present` | Present, even if empty |
 | `Missing` | Absent. Even a `null` fails |
 | `Prohibited` | Absent or empty |
+| `Prohibits(&f.Other, ...)` | Empty, or the other fields are all absent or empty |
 | `Accepted` | `"yes"`, `"on"`, `"1"`, `1`, `true`, or `"true"` |
 | `Declined` | `"no"`, `"off"`, `"0"`, `0`, `false`, or `"false"` |
 
-An empty value is `null`, blank text, or an empty list. Unlike other rules, these rules check fields that are missing or empty. When one of them fails, Laravel skips the field's later rules. The one rule that doesn't do this is `Prohibited`. If a field the user shouldn't have sent is also malformed, the user sees both errors. To learn more about rules that only apply when a condition holds, check out [conditional rules](#conditional-rules).
+An empty value is `null`, blank text, or an empty list. Unlike other rules, these rules check fields that are missing or empty. When one of them fails, Laravel skips the field's later rules. The one rule that doesn't do this is `Prohibited`. If a field the user shouldn't have sent is also malformed, the user sees both errors. `Prohibits` checks only a filled field, and fails when any of the other fields is filled too. Like `Required`, it counts `0` and `false` as filled. To learn more about rules that only apply when a condition holds, check out [conditional rules](#conditional-rules).
 
 Use `Accepted` for a checkbox that the user must tick, like accepting your terms of service. A browser doesn't submit an unchecked checkbox at all, so an optional checkbox needs no rule: its `bool` field is `false` when the box isn't checked:
 

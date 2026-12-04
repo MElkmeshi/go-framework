@@ -35,6 +35,34 @@ var (
 	Declined = Check{name: "declined", implicit: true, passes: declined}
 )
 
+// Prohibits requires the fields pointed to by others to be missing or empty
+// whenever this field is filled. Zero numbers and false booleans count as
+// filled. It panics when called without a field.
+//
+//	rule.Field(&f.Email, rule.Prohibits(&f.Phone, &f.Username))
+func Prohibits(others ...any) Check {
+	if len(others) == 0 {
+		panic("validation: rule.Prohibits requires at least one field")
+	}
+
+	return Check{
+		name:      "prohibits",
+		otherPtrs: slices.Clone(others),
+		passesRefs: func(f validation.Field, otherPaths []string) bool {
+			if !filled(f) {
+				return true
+			}
+			for _, path := range otherPaths {
+				if filled(f.Other(path)) {
+					return false
+				}
+			}
+			return true
+		},
+		replaceRefs: otherLabelsRef,
+	}
+}
+
 func filled(f validation.Field) bool {
 	return !f.Empty()
 }

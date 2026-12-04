@@ -254,6 +254,12 @@ type catalogAny struct {
 	Other     any `json:"other"`
 }
 
+type catalogProhibits struct {
+	TestValue any `json:"test_value"`
+	First     any `json:"first"`
+	Second    any `json:"second"`
+}
+
 func TestCatalogMatchesClassic(t *testing.T) {
 	check(t, "catalog", func(f fixture) (classic, bool) {
 		args := f.list("args")
@@ -276,6 +282,17 @@ func TestCatalogMatchesClassic(t *testing.T) {
 				field: "test_value",
 				typ:   reflect.TypeFor[catalogText](),
 				rules: validation.For(&s, rule.Field(&s.TestValue, rule.String, rule.Max(number(args[0]))).Label(labels["test_value"])),
+			}, true
+		case "prohibits":
+			var s catalogProhibits
+			return classic{
+				field: "test_value",
+				typ:   reflect.TypeFor[catalogProhibits](),
+				rules: validation.For(&s,
+					rule.Field(&s.TestValue, rule.Prohibits(&s.First, &s.Second)).Label(labels["test_value"]),
+					rule.Field(&s.First).Label(labels["first"]),
+					rule.Field(&s.Second).Label(labels["second"]),
+				),
 			}, true
 		}
 
@@ -365,7 +382,7 @@ func TestCatalogMatchesClassic(t *testing.T) {
 			"missing_if", "missing_unless", "missing_with", "missing_with_all",
 			"required_if", "required_unless", "required_if_accepted", "required_if_declined",
 			"required_with", "required_with_all", "required_without", "required_without_all",
-			"prohibited_if", "prohibited_unless", "prohibited_if_accepted", "prohibited_if_declined", "prohibits":
+			"prohibited_if", "prohibited_unless", "prohibited_if_accepted", "prohibited_if_declined":
 			// Conditional rules are expressed with rule.When in Go.
 			return classic{}, false
 		default:

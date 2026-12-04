@@ -961,6 +961,19 @@ func TestForAndFormMethodPanics(t *testing.T) {
 		})
 	})
 
+	t.Run("rule.Prohibits without a field panics", func(t *testing.T) {
+		expectPanic(t, "rule.Prohibits requires at least one field", func() {
+			_ = rule.Prohibits()
+		})
+	})
+
+	t.Run("rule.Prohibits outside validation.For panics", func(t *testing.T) {
+		expectPanic(t, "rule.prohibits must be used inside validation.For", func() {
+			var o order
+			_ = rule.Prohibits(&o.Bio).Validate(t.Context(), validation.Field{Path: "name", Value: "x", Present: true})
+		})
+	})
+
 	t.Run("ambiguous zero-sized fields panic", func(t *testing.T) {
 		type flags struct {
 			A struct{} `json:"a"`

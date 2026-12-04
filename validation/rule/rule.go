@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/validation"
 )
@@ -41,6 +42,11 @@ type Check struct {
 	// replace returns the values of the message's placeholders.
 	replace    func(f validation.Field) map[string]string
 	replaceRef func(f validation.Field, other string) map[string]string
+
+	otherPtrs   []any
+	otherPaths  []string
+	passesRefs  func(f validation.Field, others []string) bool
+	replaceRefs func(f validation.Field, others []string) map[string]string
 }
 
 // Message returns a copy of c that reports text instead of the rule's default
@@ -61,6 +67,11 @@ func (c Check) Validate(ctx context.Context, f validation.Field) error {
 			panic(fmt.Sprintf("validation: rule.%s must be used inside validation.For", c.name))
 		}
 		ok = c.passesRef(f, c.otherPath)
+	case c.passesRefs != nil:
+		if c.otherPaths == nil && c.otherPtrs != nil {
+			panic(fmt.Sprintf("validation: rule.%s must be used inside validation.For", c.name))
+		}
+		ok = c.passesRefs(f, c.otherPaths)
 	case c.passesCtx != nil:
 		ok = c.passesCtx(ctx, f)
 	default:
@@ -71,7 +82,9 @@ func (c Check) Validate(ctx context.Context, f validation.Field) error {
 	}
 
 	failure := &validation.Failure{Rule: c.name, Message: c.message}
-	if c.replaceRef != nil {
+	if c.replaceRefs != nil {
+		failure.Replace = c.replaceRefs(f, c.otherPaths)
+	} else if c.replaceRef != nil {
 		failure.Replace = c.replaceRef(f, c.otherPath)
 	} else if c.replace != nil {
 		failure.Replace = c.replace(f)
@@ -88,11 +101,17 @@ func (c Check) Implicit() bool {
 // ResolveField resolves any referenced sibling field pointer against the
 // enclosing struct during [validation.For].
 func (c Check) ResolveField(resolve func(ptr any) string) validation.Rule {
-	if c.otherPtr == nil {
-		return c
+	if c.otherPtr != nil {
+		c.otherPath = resolve(c.otherPtr)
+		c.otherPtr = nil
 	}
-	c.otherPath = resolve(c.otherPtr)
-	c.otherPtr = nil
+	if c.otherPtrs != nil {
+		c.otherPaths = make([]string, len(c.otherPtrs))
+		for i, ptr := range c.otherPtrs {
+			c.otherPaths[i] = resolve(ptr)
+		}
+		c.otherPtrs = nil
+	}
 
 	return c
 }
@@ -291,6 +310,15 @@ func fixed(values map[string]string) func(validation.Field) map[string]string {
 
 func otherLabelRef(f validation.Field, other string) map[string]string {
 	return map[string]string{"other": f.Other(other).Label()}
+}
+
+func otherLabelsRef(f validation.Field, others []string) map[string]string {
+	labels := make([]string, len(others))
+	for i, other := range others {
+		labels[i] = f.Other(other).Label()
+	}
+
+	return map[string]string{"other": strings.Join(labels, " / ")}
 }
 
 // Func adapts a function to a [validation.Rule] for one-off checks specific to
