@@ -66,8 +66,11 @@ func (j *JSON[T]) Scan(src any) error {
 	}
 
 	var value T
-	if err := json.Unmarshal(data, &value, emptyPHPArrays); err != nil {
-		return fmt.Errorf("db: the column isn't the JSON of a %s: %w", reflect.TypeFor[T](), err)
+	if err := json.Unmarshal(data, &value); err != nil {
+		value = *new(T)
+		if json.Unmarshal(data, &value, emptyPHPArrays) != nil {
+			return fmt.Errorf("db: the column isn't the JSON of a %s: %w", reflect.TypeFor[T](), err)
+		}
 	}
 	j.V = value
 
