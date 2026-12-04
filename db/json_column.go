@@ -1,6 +1,7 @@
 package db
 
 import (
+	"bytes"
 	"database/sql/driver"
 	"encoding/json/v2"
 	"fmt"
@@ -46,7 +47,8 @@ func (j JSON[T]) Value() (driver.Value, error) {
 
 // Scan decodes a string or byte slice JSON column into V. It returns an error
 // if src is NULL (use *db.JSON[T] for nullable columns) or contains invalid
-// JSON for T.
+// JSON for T. When T is a map, an empty JSON array scans as an empty map,
+// since PHP's json_encode writes an empty associative array as [].
 func (j *JSON[T]) Scan(src any) error {
 	var data []byte
 	switch src := src.(type) {
@@ -60,6 +62,11 @@ func (j *JSON[T]) Scan(src any) error {
 		return fmt.Errorf("db: a JSON column holds text, but this one holds a %T", src)
 	}
 
+	if reflect.TypeFor[T]().Kind() == reflect.Map && isEmptyJSONArray(data) {
+		j.V = reflect.MakeMap(reflect.TypeFor[T]()).Interface().(T)
+		return nil
+	}
+
 	var value T
 	if err := json.Unmarshal(data, &value); err != nil {
 		return fmt.Errorf("db: the column isn't the JSON of a %s: %w", reflect.TypeFor[T](), err)
@@ -67,6 +74,13 @@ func (j *JSON[T]) Scan(src any) error {
 	j.V = value
 
 	return nil
+}
+
+// isEmptyJSONArray reports whether data is an empty JSON array, which is how
+// PHP's json_encode writes an empty associative array.
+func isEmptyJSONArray(data []byte) bool {
+	trimmed := bytes.TrimSpace(data)
+	return len(trimmed) >= 2 && trimmed[0] == '[' && trimmed[len(trimmed)-1] == ']' && len(bytes.TrimSpace(trimmed[1:len(trimmed)-1])) == 0
 }
 
 // MarshalJSON encodes V directly as JSON.

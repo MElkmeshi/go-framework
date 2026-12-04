@@ -96,3 +96,34 @@ func TestJSONColumnsRejectInvalidJSON(t *testing.T) {
 		}
 	})
 }
+
+func TestJSONColumnsScanAnEmptyPHPArrayIntoAnEmptyMap(t *testing.T) {
+	type Settings map[string]string
+	for _, src := range []any{"[]", []byte(" [ ] ")} {
+		var attributes db.JSON[map[string]any]
+		if err := attributes.Scan(src); err != nil {
+			t.Fatalf("scanning %q into a map: %v", src, err)
+		}
+		if attributes.V == nil || len(attributes.V) != 0 {
+			t.Errorf("scanning %q gives %#v, want an empty map", src, attributes.V)
+		}
+
+		var settings db.JSON[Settings]
+		if err := settings.Scan(src); err != nil {
+			t.Fatalf("scanning %q into a named map: %v", src, err)
+		}
+		if settings.V == nil || len(settings.V) != 0 {
+			t.Errorf("scanning %q gives %#v, want an empty map", src, settings.V)
+		}
+	}
+
+	var attributes db.JSON[map[string]any]
+	if err := attributes.Scan("[1]"); err == nil {
+		t.Error("scanning a non-empty list into a map succeeded")
+	}
+
+	var steps db.JSON[[]string]
+	if err := steps.Scan("[]"); err != nil || steps.V == nil || len(steps.V) != 0 {
+		t.Errorf("scanning [] into a slice gives %#v and %v, want an empty slice", steps.V, err)
+	}
+}
