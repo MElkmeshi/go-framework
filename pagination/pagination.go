@@ -480,14 +480,20 @@ func (l Link) encoded() any {
 	return encoded
 }
 
+// encodedLinks returns [Paginator.Links] as Laravel encodes them.
+func (p *Paginator[T]) encodedLinks() []any {
+	links := p.Links()
+	encoded := make([]any, len(links))
+	for i, link := range links {
+		encoded[i] = link.encoded()
+	}
+
+	return encoded
+}
+
 // MarshalJSON encodes the paginator as JSON with its items under data and its
 // page metadata and navigation links alongside it.
 func (p *Paginator[T]) MarshalJSON() ([]byte, error) {
-	links := p.Links()
-	encodedLinks := make([]any, len(links))
-	for i, link := range links {
-		encodedLinks[i] = link.encoded()
-	}
 	from, to := p.pages.rangeOf(len(p.items))
 
 	return json.Marshal(struct {
@@ -511,13 +517,76 @@ func (p *Paginator[T]) MarshalJSON() ([]byte, error) {
 		From:         from,
 		LastPage:     p.LastPage(),
 		LastPageURL:  p.URL(p.LastPage()),
-		Links:        encodedLinks,
+		Links:        p.encodedLinks(),
 		NextPageURL:  p.pages.nextURL(p.HasMorePages()),
 		Path:         p.pages.links.path,
 		PerPage:      p.PerPage(),
 		PrevPageURL:  p.pages.previousURL(),
 		To:           to,
 		Total:        p.total,
+	})
+}
+
+// ResourceCollection returns the paginator in the shape of a Laravel resource
+// collection, as JsonResource::collection($paginator) returns it: the items
+// under data, the first, last, prev, and next page URLs under links, and the
+// rest of the page metadata under meta:
+//
+//	return web.JSON(posts.ResourceCollection())
+func (p *Paginator[T]) ResourceCollection() json.Marshaler {
+	return resourceCollection[T]{paginator: p}
+}
+
+// resourceCollection is a [Paginator] encoded as a Laravel resource
+// collection.
+type resourceCollection[T any] struct {
+	paginator *Paginator[T]
+}
+
+type resourceLinks struct {
+	First string  `json:"first"`
+	Last  string  `json:"last"`
+	Prev  *string `json:"prev"`
+	Next  *string `json:"next"`
+}
+
+type resourceMeta struct {
+	CurrentPage int    `json:"current_page"`
+	From        *int   `json:"from"`
+	LastPage    int    `json:"last_page"`
+	Links       []any  `json:"links"`
+	Path        string `json:"path"`
+	PerPage     int    `json:"per_page"`
+	To          *int   `json:"to"`
+	Total       int    `json:"total"`
+}
+
+func (c resourceCollection[T]) MarshalJSON() ([]byte, error) {
+	p := c.paginator
+	from, to := p.pages.rangeOf(len(p.items))
+
+	return json.Marshal(struct {
+		Data  []T           `json:"data"`
+		Links resourceLinks `json:"links"`
+		Meta  resourceMeta  `json:"meta"`
+	}{
+		Data: nonNil(p.items),
+		Links: resourceLinks{
+			First: p.URL(1),
+			Last:  p.URL(p.LastPage()),
+			Prev:  p.pages.previousURL(),
+			Next:  p.pages.nextURL(p.HasMorePages()),
+		},
+		Meta: resourceMeta{
+			CurrentPage: p.CurrentPage(),
+			From:        from,
+			LastPage:    p.LastPage(),
+			Links:       p.encodedLinks(),
+			Path:        p.pages.links.path,
+			PerPage:     p.PerPage(),
+			To:          to,
+			Total:       p.total,
+		},
 	})
 }
 

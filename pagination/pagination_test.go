@@ -69,6 +69,64 @@ func TestAPaginatorEncodesInLaravelsShape(t *testing.T) {
 	}
 }
 
+func TestAPaginatorEncodesAsALaravelResourceCollection(t *testing.T) {
+	users := pagination.New([]map[string]any{{"id": 16, "name": "Taylor"}}, 45, page(t, 2, 15, "https://example.com/users"))
+
+	want := map[string]any{
+		"data": []any{map[string]any{"id": 16.0, "name": "Taylor"}},
+		"links": map[string]any{
+			"first": "https://example.com/users?page=1",
+			"last":  "https://example.com/users?page=3",
+			"prev":  "https://example.com/users?page=1",
+			"next":  "https://example.com/users?page=3",
+		},
+		"meta": map[string]any{
+			"current_page": 2.0,
+			"from":         16.0,
+			"last_page":    3.0,
+			"links": []any{
+				map[string]any{"url": "https://example.com/users?page=1", "label": "&laquo; Previous", "page": 1.0, "active": false},
+				map[string]any{"url": "https://example.com/users?page=1", "label": "1", "page": 1.0, "active": false},
+				map[string]any{"url": "https://example.com/users?page=2", "label": "2", "page": 2.0, "active": true},
+				map[string]any{"url": "https://example.com/users?page=3", "label": "3", "page": 3.0, "active": false},
+				map[string]any{"url": "https://example.com/users?page=3", "label": "Next &raquo;", "page": 3.0, "active": false},
+			},
+			"path":     "https://example.com/users",
+			"per_page": 15.0,
+			"to":       16.0,
+			"total":    45.0,
+		},
+	}
+	if diff := cmp.Diff(want, encode(t, users.ResourceCollection())); diff != "" {
+		t.Errorf("resource collection (-want +got):\n%s", diff)
+	}
+
+	encoded, err := json.Marshal(users.ResourceCollection())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(encoded), `{"data":[{"id":16,"name":"Taylor"}],"links":{"first":"https://example.com/users?page=1","last":"https://example.com/users?page=3","prev":"https://example.com/users?page=1","next":"https://example.com/users?page=3"},"meta":{"current_page":2,"from":16,"last_page":3,"links":[{"url":"https://example.com/users?page=1","label":"&laquo; Previous","page":1,"active":false},{"url":"https://example.com/users?page=1","label":"1","page":1,"active":false},{"url":"https://example.com/users?page=2","label":"2","page":2,"active":true},{"url":"https://example.com/users?page=3","label":"3","page":3,"active":false},{"url":"https://example.com/users?page=3","label":"Next &raquo;","page":3,"active":false}],"path":"https://example.com/users","per_page":15,"to":16,"total":45}}`; got != want {
+		t.Errorf("resource collection = %s, want Laravel's key order %s", got, want)
+	}
+}
+
+func TestAnEmptyResourceCollectionHasNoNeighbors(t *testing.T) {
+	users := pagination.New([]string(nil), 0, page(t, 1, 15, "https://example.com/users"))
+
+	got := encode(t, users.ResourceCollection()).(map[string]any)
+	wantLinks := map[string]any{"first": "https://example.com/users?page=1", "last": "https://example.com/users?page=1", "prev": nil, "next": nil}
+	if diff := cmp.Diff(wantLinks, got["links"]); diff != "" {
+		t.Errorf("links (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff([]any{}, got["data"]); diff != "" {
+		t.Errorf("data (-want +got):\n%s", diff)
+	}
+	meta := got["meta"].(map[string]any)
+	if meta["from"] != nil || meta["to"] != nil || meta["total"] != 0.0 {
+		t.Errorf("meta = %v, want null from and to and a zero total", meta)
+	}
+}
+
 func TestAnEmptyPageHasNoRangeAndNoNeighbors(t *testing.T) {
 	var none []string
 	got := encode(t, pagination.New(none, 0, pagination.Page{Size: 15})).(map[string]any)
