@@ -117,9 +117,34 @@ func TestJSONColumnsScanAnEmptyPHPArrayIntoAnEmptyMap(t *testing.T) {
 		}
 	}
 
+	var preferences db.JSON[Preferences]
+	if err := preferences.Scan("[]"); err != nil || preferences.V != (Preferences{}) {
+		t.Errorf("scanning [] into a struct gives %#v and %v, want empty preferences", preferences.V, err)
+	}
+
+	var account db.JSON[struct {
+		Settings map[string]string `json:"settings"`
+		Digest   Preferences       `json:"digest"`
+		Steps    db.JSON[[]string] `json:"steps"`
+		Lists    [][]string        `json:"lists"`
+	}]
+	err := account.Scan(`{"settings": [], "digest": [ ], "steps": [], "lists": [[]]}`)
+	if err != nil {
+		t.Fatalf("scanning nested [] values: %v", err)
+	}
+	if account.V.Settings == nil || len(account.V.Settings) != 0 || account.V.Digest != (Preferences{}) {
+		t.Errorf("scanning nested [] gives %#v, want an empty map and empty preferences", account.V)
+	}
+	if account.V.Steps.V == nil || len(account.V.Lists) != 1 || account.V.Lists[0] == nil {
+		t.Errorf("scanning nested [] lists gives %#v, want empty slices", account.V)
+	}
+
 	var attributes db.JSON[map[string]any]
 	if err := attributes.Scan("[1]"); err == nil {
 		t.Error("scanning a non-empty list into a map succeeded")
+	}
+	if err := preferences.Scan(`{"theme": [1]}`); err == nil {
+		t.Error("scanning a non-empty list into a string succeeded")
 	}
 
 	var steps db.JSON[[]string]
