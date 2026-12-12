@@ -202,7 +202,7 @@ post := client.Create(factories.Post)
 
 client.GetRoute("posts.show", &post).AssertOK()
 
-link := client.TemporarySignedRoute("invitations.accept", time.Hour, "invitation", invitation.ID)
+link := client.TemporarySignedRoute("invitations.accept", time.Hour, &invitation)
 client.Get(link).AssertOK()
 ```
 
@@ -729,6 +729,14 @@ client.Get("/users/1").
 	AssertInertia("Users/Show").
 	AssertProp("user.name", "Taylor").
 	AssertPropMissing("user.password")
+```
+
+Use `AssertPropCount` to count items in a prop. For example, if the page receives a list of users, you may check its size before inspecting the first user:
+
+```go
+client.Get("/users").
+	AssertPropCount("users", 3).
+	AssertProp("users.0.name", "Taylor")
 ```
 
 For deferred props, flash data, partial reloads, and checking every prop with `AssertInertiaMatches`, check out the Inertia guide's section on [testing pages](inertia.md#testing-pages).

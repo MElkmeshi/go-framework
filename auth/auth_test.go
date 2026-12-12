@@ -179,17 +179,7 @@ func routes() func(route *routing.Router, cfg *config.Config) {
 			if err != nil {
 				return web.Fail(err)
 			}
-			limit, key := rate.PerMinute(1), "login:"+form.Email
-			if _, err := rate.Check(r, key, limit); err != nil {
-				if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-					return web.Fail(tooMany.On("email", "Too many login attempts."))
-				}
-				return web.Fail(err)
-			}
-			if err := auth.Attempt(r, form.Email, form.Password, false); err != nil {
-				if hitErr := rate.Hit(r, key, limit); hitErr != nil {
-					return web.Fail(hitErr)
-				}
+			if err := auth.AttemptThrottled(r, form.Email, form.Password, form.Remember, rate.PerMinute(1)); err != nil {
 				return web.Fail(err)
 			}
 
@@ -497,6 +487,7 @@ func TestUsersLogInAndReturnToTheirIntendedPage(t *testing.T) {
 
 func TestALoginFormsErrorsStayInItsBag(t *testing.T) {
 	client, _ := newClient(t)
+	client.Freeze()
 	createUser(t, client, "Taylor", "taylor@laravel.com", "secret")
 	wrong := url.Values{"email": {"taylor@laravel.com"}, "password": {"wrong"}}
 
@@ -504,8 +495,31 @@ func TestALoginFormsErrorsStayInItsBag(t *testing.T) {
 		AssertInvalidMessageIn("login", "email", "These credentials do not match our records.").
 		AssertValid()
 	client.Post("/login-or-register", wrong).
-		AssertInvalidMessageIn("login", "email", "Too many login attempts.").
+		AssertInvalidMessageIn("login", "email", "Too many login attempts. Please try again in 60 seconds.").
 		AssertValid()
+}
+
+func TestLoginThrottleFollowsTheLoginAndIPAndClearsOnSuccess(t *testing.T) {
+	client, _ := newClient(t)
+	client.Freeze()
+	user := createUser(t, client, "Taylor", "taylor@laravel.com", "secret")
+	login := url.Values{"email": {user.Email}, "password": {"secret"}, "remember": {"on"}}
+	const path = "/login-or-register"
+
+	client.Post(path, url.Values{"email": {"TAYLOR@laravel.com"}, "password": {"wrong"}}).
+		AssertInvalidMessageIn("login", "email", "These credentials do not match our records.")
+	client.Travel(15*time.Second).Post(path, login).
+		AssertInvalidMessageIn("login", "email", "Too many login attempts. Please try again in 45 seconds.")
+	client.Get("/whoami").AssertSee("guest")
+	client.Post(path, url.Values{"email": {"other@laravel.com"}, "password": {"wrong"}}).
+		AssertInvalidMessageIn("login", "email", "These credentials do not match our records.")
+
+	client.WithIP("203.0.113.7").Post(path, login).AssertRedirect("/dashboard").AssertCookiePresent("remember_web")
+	client.Post("/logout", nil).AssertRedirect("/")
+	client.Post(path, login).AssertInvalidMessageIn("login", "email", "Too many login attempts. Please try again in 45 seconds.")
+	client.Travel(45*time.Second).Post(path, login).AssertRedirect("/dashboard")
+	client.Post("/logout", nil).AssertRedirect("/")
+	client.Post(path, login).AssertRedirect("/dashboard")
 }
 
 func TestAUserWhoFailsToLoadFailsTheRequestRatherThanBecomingAGuest(t *testing.T) {
@@ -1265,7 +1279,7 @@ func TestPasswordResetUsesEmailWhenSessionLoginsUseUsername(t *testing.T) {
 							if err := r.BindInto(&body); err != nil {
 								return web.Fail(err)
 							}
-							if err := auth.Attempt(r, body.Username, body.Password, false); err != nil {
+							if err := auth.AttemptThrottled(r, body.Username, body.Password, false, rate.PerMinute(1)); err != nil {
 								return web.Fail(err)
 							}
 							return web.Text("signed in")
@@ -1326,8 +1340,12 @@ func TestPasswordResetUsesEmailWhenSessionLoginsUseUsername(t *testing.T) {
 			}
 
 			// Session login still queries the configured username column rather than email.
+			client.Freeze()
 			client.PostJSON("/login", map[string]string{"username": "taylor@laravel.com", "password": "secret"}).
 				AssertStatus(http.StatusUnprocessableEntity)
+			client.PostJSON("/login", map[string]string{"username": "taylor@laravel.com", "password": "secret"}).
+				AssertStatus(http.StatusUnprocessableEntity).
+				AssertInvalidMessage("username", "Too many login attempts. Please try again in 60 seconds.")
 			client.PostJSON("/login", map[string]string{"username": "taylor_otwell", "password": "secret"}).
 				AssertOK().AssertSee("signed in")
 

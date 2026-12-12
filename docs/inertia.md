@@ -52,7 +52,7 @@ import (
 )
 
 func Show(r *web.Request) *web.Response {
-	post, err := model.FromRoute[models.Post](r, "post")
+	post, err := model.FromRoute[models.Post](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -204,7 +204,7 @@ import (
 )
 
 func Show(r *web.Request) *web.Response {
-	user, err := model.FromRoute[models.User](r, "user")
+	user, err := model.FromRoute[models.User](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -234,7 +234,7 @@ type ShowUserPage struct {
 func (ShowUserPage) Component() string { return "Users/Show" }
 
 func Show(r *web.Request) *web.Response {
-	user, err := model.FromRoute[models.User](r, "user")
+	user, err := model.FromRoute[models.User](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -311,7 +311,7 @@ import (
 )
 
 func Show(r *web.Request) *web.Response {
-	user, err := model.FromRoute[models.User](r, "user")
+	user, err := model.FromRoute[models.User](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -365,7 +365,7 @@ Sometimes a section further down the page (like comments or related items) doesn
 
 ```go
 func Show(r *web.Request) *web.Response {
-	post, err := model.FromRoute[models.Post](r, "post")
+	post, err := model.FromRoute[models.Post](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -470,7 +470,7 @@ Sometimes a prop belongs only on a group of routes, like the active team on rout
 
 ```go
 func ShareTeam(r *web.Request, next web.Next) *web.Response {
-	team, err := model.FromRoute[models.Team](r, "team")
+	team, err := model.FromRoute[models.Team](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -655,7 +655,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.RedirectRoute("posts.show", "post", post.ID)
+	return web.RedirectRoute("posts.show", &post)
 }
 ```
 
@@ -1073,13 +1073,12 @@ INERTIA_DEVTOOLS_HOSTS=*.ngrok.app
 <a name="testing-pages"></a>
 ## Testing pages
 
-In your [HTTP tests](testing.md), call `AssertInertia` on a test response to assert against the rendered page component, and `AssertProp` to assert against its props:
+In your [HTTP tests](testing.md), call `AssertInertia` to check the rendered page component and `AssertProp` to check its props. For example, this test visits the `users.show` [named route](testing.md#named-routes) and checks that the page includes the user's name but omits their password:
 
 ```go
 package feature_test
 
 import (
-	"fmt"
 	"testing"
 
 	"app/database/factories"
@@ -1092,7 +1091,7 @@ func TestTheUserPageShowsTheUser(t *testing.T) {
 
 	user := client.Create(factories.User, func(u *models.User) { u.Name = "Taylor" })
 
-	client.Get(fmt.Sprintf("/users/%d", user.ID)).
+	client.GetRoute("users.show", &user).
 		AssertOK().
 		AssertInertia("Users/Show").
 		AssertProp("user.name", "Taylor").
@@ -1102,10 +1101,19 @@ func TestTheUserPageShowsTheUser(t *testing.T) {
 
 Prop paths support "dot" notation (`user.name` or `users.0.name`). `AssertProp` compares the prop with the JSON your expected value encodes to, so you may pass a struct, a map, or a slice. `AssertInertia` also verifies that a matching page file exists in `resources/js/pages`, so a misspelled component name fails the test.
 
+To check how many items a list or object contains without comparing every value, use `AssertPropCount`. For example, after creating three posts, you may check that all three appear on the index page:
+
+```go
+client.Get("/posts").
+	AssertInertia("Posts/Index").
+	AssertPropCount("posts", 3)
+```
+
 | Assertion | Asserts |
 | --- | --- |
 | `AssertInertia(component)` | The page's component. |
 | `AssertProp(path, want)`, `AssertPropMissing(path)` | A prop's value, or that the page doesn't have the prop. |
+| `AssertPropCount(path, n)` | The number of items in a list or object. |
 | `AssertDeferred(props...)` | That the page loads each prop after it renders. |
 | `AssertFlash(path, want)` | The page's [flash data](#flash-data). |
 | `AssertInertiaMatches(check)` | The props, with the [fluent JSON assertions](testing.md#fluent-json-assertions), as [Scoping assertions](#scoping-assertions) shows below. |

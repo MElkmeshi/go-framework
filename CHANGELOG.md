@@ -18,6 +18,11 @@ When only one relationship matches, you may omit its name in calls like `model.R
 
 ### Added
 
+* [`auth.AttemptThrottled`](docs/authentication.md#throttling-login-attempts) limits login attempts by login and IP address, tells the user how long to wait, and clears the count on success.
+* [Search queries](docs/search.md#filtering-and-ordering) now accept `WhereEqIf` like table and model queries.
+* [`r.Session().ValueOr("theme", "light")`](docs/session.md#retrieving-data) reads a session value using the type of its default.
+* [`env.String`, `env.Int`, and `env.Bool`](docs/configuration.md#reading-environment-variables) now default to `""`, `0`, and `false` when you omit the fallback.
+* [`AssertPropCount`](docs/inertia.md#testing-pages) checks the number of items in an Inertia prop.
 * Embed `model.Model` to [track loaded relationships](docs/model-relationships.md#checking-whether-a-relationship-is-loaded). `post.RelationLoaded("editor")` tells you whether Laravel looked for an editor, even when `post.Editor` is nil. [#661](https://github.com/laravel/go-framework/pull/661)
 * `WhereContains` searches for text anywhere in a column and treats `%` and `_` literally. [Conditional filters](docs/queries.md#conditional-clauses) like `WhereContainsIf` and `WhereEqIf` take the condition separately from the value, so you can filter by `0` or `false`. [#663](https://github.com/laravel/go-framework/pull/663)
 * `Latest()` and `Oldest()` now default to `created_at` on table, model, and search queries. You may still pass a column, as in `Latest("published_at")`. [#663](https://github.com/laravel/go-framework/pull/663)

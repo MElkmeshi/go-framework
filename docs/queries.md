@@ -844,7 +844,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.RedirectRoute("posts.show", "post", id)
+	return web.RedirectRoute("posts.show", id)
 }
 ```
 

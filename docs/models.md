@@ -767,7 +767,7 @@ You can also specify the column explicitly with `model.FromRouteBy`, or scope th
 ```go
 post, err := model.FromRouteBy[models.Post](r, "post", "slug")
 
-post, err = model.Query[models.Post]().Scope(models.Published).FromRoute(r, "post")
+post, err = model.Query[models.Post]().Scope(models.Published).FromRoute(r)
 ```
 
 <a name="nested-models"></a>

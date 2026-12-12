@@ -124,7 +124,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.RedirectRoute("posts.show", "post", post.ID)
+	return web.RedirectRoute("posts.show", &post)
 }
 ```
 
@@ -498,7 +498,7 @@ To tell the user why you rejected the request, return `auth.Deny` with your own 
 
 ```go
 func (RenameTeam) Authorize(r *web.Request) error {
-	team, err := model.FromRoute[models.Team](r, "team")
+	team, err := model.FromRoute[models.Team](r)
 	if err != nil {
 		return err
 	}
@@ -527,7 +527,7 @@ When a [policy](authorization.md) decides who may submit a form, return `auth.Au
 
 ```go
 func (UpdatePost) Authorize(r *web.Request) error {
-	post, err := model.FromRoute[models.Post](r, "post")
+	post, err := model.FromRoute[models.Post](r)
 	if err != nil {
 		return err
 	}
@@ -560,7 +560,7 @@ type StoreOrder struct {
 }
 
 func (f *StoreOrder) Rules(r *web.Request) (validation.Rules, error) {
-	product, err := model.FromRoute[models.Product](r, "product")
+	product, err := model.FromRoute[models.Product](r)
 	if err != nil {
 		return validation.Rules{}, err
 	}
@@ -642,7 +642,7 @@ import (
 )
 
 func Rename(r *web.Request) *web.Response {
-	team, err := model.FromRoute[models.Team](r, "team")
+	team, err := model.FromRoute[models.Team](r)
 	if err != nil {
 		return web.Fail(err)
 	}

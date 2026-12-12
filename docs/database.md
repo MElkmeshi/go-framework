@@ -107,7 +107,7 @@ import "go.laravel.com/config"
 func configure(cfg *config.Config, env *config.Env) {
 	cfg.Database.Connections = map[string]config.Connection{
 		"reporting": {
-			URL:            env.String("REPORTING_DATABASE_URL", ""),
+			URL:            env.String("REPORTING_DATABASE_URL"),
 			MaxConnections: 20,
 		},
 	}
@@ -159,7 +159,7 @@ For named connections, set the `TimePrecision` field of `config.Connection` in y
 ```go
 cfg.Database.Connections = map[string]config.Connection{
 	"legacy": {
-		URL:           env.String("LEGACY_DATABASE_URL", ""),
+		URL:           env.String("LEGACY_DATABASE_URL"),
 		TimePrecision: time.Second,
 	},
 }

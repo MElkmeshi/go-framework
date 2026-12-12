@@ -87,6 +87,15 @@ func (b *Builder[T]) WhereEq(column string, value any) *Builder[T] {
 	return b.where(column, Equal, value)
 }
 
+// WhereEqIf adds [Builder.WhereEq] only when condition is true.
+func (b *Builder[T]) WhereEqIf(condition bool, column string, value any) *Builder[T] {
+	if !condition {
+		return b
+	}
+
+	return b.WhereEq(column, value)
+}
+
 // WhereNe keeps the models whose column doesn't equal value.
 func (b *Builder[T]) WhereNe(column string, value any) *Builder[T] {
 	return b.where(column, NotEqual, value)
@@ -123,13 +132,7 @@ func (b *Builder[T]) WhereNotIn(column string, values any) *Builder[T] {
 }
 
 // When applies fn to the builder if condition is true, and returns b unchanged
-// otherwise. Use it for conditional filters based on user input:
-//
-//	posts, err := search.Query[models.Post](q).
-//		When(category != "", func(b *search.Builder[models.Post]) *search.Builder[models.Post] {
-//			return b.WhereEq("category", category)
-//		}).
-//		Get(r)
+// otherwise. For a single equality filter, use [Builder.WhereEqIf].
 func (b *Builder[T]) When(condition bool, fn func(*Builder[T]) *Builder[T]) *Builder[T] {
 	if !condition {
 		return b

@@ -101,7 +101,7 @@ import (
 func Show(r *web.Request) *web.Response {
 	post, err := model.Query[models.Post]().
 		With("user", "comments").
-		FromRoute(r, "post")
+		FromRoute(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -453,7 +453,7 @@ LatestPublishedPost *Post `json:"latest_published_post,omitzero" model:"has_one,
 PublishedComments []Comment `json:"published_comments,omitzero" model:"has_many_through,through=published_posts.comments"`
 ```
 
-A [nested route](models.md#nested-models) that finds a model through a filtered relationship (`model.Related[models.Post](&user, "published_posts").FromRoute(r, "post")`) also finds only the rows the scope keeps.
+A [nested route](models.md#nested-models) that finds a model through a filtered relationship (`model.Related[models.Post](&user, "published_posts").FromRoute(r)`) also finds only the rows the scope keeps.
 
 <a name="querying-related-models"></a>
 ## Querying related models
@@ -499,7 +499,7 @@ posts, err := model.Related[models.Post](user, "posts").
 `model.Related` works with every kind of relationship except `morph_to`. Through a `belongs_to_many` relationship, the query reads the related models through the join table. For example, this query reads a post's tags in alphabetical order:
 
 ```go
-tags, err := model.Related[models.Tag](&post, "tags").OrderBy("name").Get(r)
+tags, err := model.Related[models.Tag](&post).OrderBy("name").Get(r)
 ```
 
 <a name="filtering-by-related-models"></a>
@@ -795,7 +795,7 @@ Sometimes you already have a model (like a user from the route) and then need it
 
 ```go
 func Show(r *web.Request) *web.Response {
-	user, err := model.FromRoute[models.User](r, "user")
+	user, err := model.FromRoute[models.User](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -846,7 +846,7 @@ You may also count related models or [aggregate their columns](#sums-extremes-av
 
 ```go
 func Show(r *web.Request) *web.Response {
-	user, err := model.FromRoute[models.User](r, "user")
+	user, err := model.FromRoute[models.User](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -871,7 +871,7 @@ These functions load into one model at a time. When you read many models, add `W
 Once a relationship is loaded, its field holds the related models, so you read them as you read any other field: `post.User` is a `*User`, and `post.Comments` is a `[]Comment` that you may range over:
 
 ```go
-post, err := model.Query[models.Post]().With("user", "comments").FromRoute(r, "post")
+post, err := model.Query[models.Post]().With("user", "comments").FromRoute(r)
 if err != nil {
 	return web.Fail(err)
 }
@@ -926,7 +926,7 @@ func (f *StoreComment) Rules() validation.Rules {
 }
 
 func Store(r *web.Request) *web.Response {
-	post, err := model.FromRoute[models.Post](r, "post")
+	post, err := model.FromRoute[models.Post](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -953,7 +953,7 @@ Through a `belongs_to_many` relationship, `model.CreateRelated` inserts the rela
 
 ```go
 tag := models.Tag{Name: "Go"}
-if err := model.CreateRelated(r, &post, &tag, "tags"); err != nil {
+if err := model.CreateRelated(r, &post, &tag); err != nil {
 	return web.Fail(err)
 }
 ```
@@ -1005,12 +1005,12 @@ To link related models to a model, pass them (or their IDs) to `model.Attach`. F
 
 ```go
 func AddTag(r *web.Request) *web.Response {
-	post, err := model.FromRoute[models.Post](r, "post")
+	post, err := model.FromRoute[models.Post](r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	tag, err := model.FromRoute[models.Tag](r, "tag")
+	tag, err := model.FromRoute[models.Tag](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -1053,7 +1053,7 @@ func (f *PostTags) Rules() validation.Rules {
 }
 
 func UpdateTags(r *web.Request) *web.Response {
-	post, err := model.FromRoute[models.Post](r, "post")
+	post, err := model.FromRoute[models.Post](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -1109,7 +1109,7 @@ func (f *GrantRole) Rules() validation.Rules {
 }
 
 func Grant(r *web.Request) *web.Response {
-	user, err := model.FromRoute[models.User](r, "user")
+	user, err := model.FromRoute[models.User](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -1238,7 +1238,7 @@ When you load the relationship, Laravel reads each role's join row along with th
 
 ```go
 func Show(r *web.Request) *web.Response {
-	user, err := model.Query[models.User]().With("roles").FromRoute(r, "user")
+	user, err := model.Query[models.User]().With("roles").FromRoute(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -1420,12 +1420,12 @@ A `morph_one` relationship follows the same pattern as `morph_many` when a paren
 You may use `morph_many` and `morph_one` relationships with `With`, `Has`, `HasWhere`, `WithCount`, `model.Related`, and `model.CreateRelated`, as you would `has_many` and `has_one` relationships. They read only the rows whose type column holds the parent's morph name, so a video's comments never show up under the post with the same ID:
 
 ```go
-post, err := model.Query[models.Post]().With("comments", "image").FromRoute(r, "post")
+post, err := model.Query[models.Post]().With("comments", "image").FromRoute(r)
 if err != nil {
 	return web.Fail(err)
 }
 
-recent, err := model.Related[models.Comment](&post, "comments").Latest().Limit(10).Get(r)
+recent, err := model.Related[models.Comment](&post).Latest().Limit(10).Get(r)
 ```
 
 On a `morph_one` relationship, you may also use [`of_many`](#has-one-of-many) to pick a single standout record (like a post's latest image):
@@ -1517,10 +1517,10 @@ aboutGo, err := model.Query[models.Comment]().
 To find the comments on one model you already have, pass the parent to `WhereBelongsTo`. It compares both the type column and the key column, so a video with the post's ID doesn't match:
 
 ```go
-comments, err := model.Query[models.Comment]().WhereBelongsTo(&post, "commentable").Get(r)
+comments, err := model.Query[models.Comment]().WhereBelongsTo(&post).Get(r)
 ```
 
-`model.Related[models.Comment](&post, "comments")` reads the same rows from the parent's side.
+`model.Related[models.Comment](&post)` reads the same rows from the parent's side.
 
 To filter by the kind of parent without a model in hand, compare the type column with the morph name that `model.MorphName` returns. This query finds every comment on a video:
 
@@ -1537,7 +1537,7 @@ When you [create a comment through its parent's relationship](#creating-related-
 
 ```go
 comment := models.Comment{Body: form.Body}
-if err := model.CreateRelated(r, &post, &comment, "comments"); err != nil {
+if err := model.CreateRelated(r, &post, &comment); err != nil {
 	return web.Fail(err)
 }
 ```
@@ -1546,7 +1546,7 @@ To set the parent directly, pass any model that implements the interface to `mod
 
 ```go
 comment := models.Comment{Body: "Great video!"}
-model.Associate(&comment, &video, "commentable")
+model.Associate(&comment, &video)
 
 if err := model.Create(r, &comment); err != nil {
 	return web.Fail(err)
@@ -1571,7 +1571,7 @@ func (f *ImageOwner) Rules() validation.Rules {
 }
 
 func UpdateOwner(r *web.Request) *web.Response {
-	image, err := model.FromRoute[models.Image](r, "image")
+	image, err := model.FromRoute[models.Image](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -1586,7 +1586,7 @@ func UpdateOwner(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	model.Associate(&image, owner, "imageable")
+	model.Associate(&image, owner)
 
 	if err := model.Save(r, &image); err != nil {
 		return web.Fail(err)
@@ -1655,7 +1655,7 @@ When you return a model as JSON (with `web.JSON` or in [Inertia](inertia.md) pro
 
 ```go
 func Show(r *web.Request) *web.Response {
-	user, err := model.Query[models.User]().With("posts").FromRoute(r, "user")
+	user, err := model.Query[models.User]().With("posts").FromRoute(r)
 	if err != nil {
 		return web.Fail(err)
 	}

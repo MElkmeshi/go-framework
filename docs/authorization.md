@@ -231,7 +231,7 @@ func DeletePost(post *models.Post) auth.Ability[models.User] {
 			return auth.Deny("You do not own this post.")
 		}
 
-		commented, err := model.Query[models.Comment]().Where("post_id", "=", post.ID).Exists(ctx)
+		commented, err := model.Query[models.Comment]().WhereEq("post_id", post.ID).Exists(ctx)
 		if err != nil {
 			return err
 		}
@@ -399,7 +399,7 @@ func CreateProject() auth.Ability[models.Team] {
 
 ```go
 func Store(r *web.Request) *web.Response {
-	team, err := model.FromRoute[models.Team](r, "team")
+	team, err := model.FromRoute[models.Team](r)
 	if err != nil {
 		return web.Fail(err)
 	}

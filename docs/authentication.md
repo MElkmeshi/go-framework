@@ -161,7 +161,7 @@ func (Users) Find(ctx context.Context, id string) (*User, error) {
 }
 
 func (Users) FindForLogin(ctx context.Context, email string) (*User, error) {
-	user, err := model.Query[User]().WhereNull("suspended_at").Where("email", "=", email).First(ctx)
+	user, err := model.Query[User]().WhereNull("suspended_at").WhereEq("email", email).First(ctx)
 
 	return auth.Found(&user, err)
 }
@@ -258,18 +258,14 @@ Laravel hashes passwords with bcrypt. When you raise `BCRYPT_ROUNDS`, `Attempt` 
 <a name="throttling-login-attempts"></a>
 ### Throttling login attempts
 
-Throttle your login handler so an attacker can't try thousands of passwords a minute. Count the attempt with `rate.Attempt` before calling `auth.Attempt`, and [clear the count](rate-limiting.md#clearing-attempts) once the user signs in:
+To limit how often someone can try a password, use `auth.AttemptThrottled` in place of `auth.Attempt`. Pass a [rate limit](rate-limiting.md#limiting-your-own-code) as the last argument. For example, this handler allows five attempts per minute for each combination of email address and IP address:
 
 ```go
 package sessions
 
 import (
-	"errors"
-	"strings"
-
 	"go.laravel.com/auth"
 	"go.laravel.com/rate"
-	"go.laravel.com/str"
 	"go.laravel.com/web"
 )
 
@@ -279,28 +275,24 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	limit := rate.PerMinute(5)
-	key := "login:" + strings.ToLower(str.ASCII(form.Email)) + "|" + r.IP()
-
-	if _, err := rate.Attempt(r, key, limit); err != nil {
-		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.Fail(tooMany.On("email", "Too many login attempts. Please try again later."))
-		}
-
-		return web.Fail(err)
-	}
-
-	if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
-		return web.Fail(err)
-	}
-
-	if err := rate.Clear(r, key); err != nil {
+	err = auth.AttemptThrottled(
+		r,
+		form.Email,
+		form.Password,
+		form.Remember,
+		rate.PerMinute(5),
+	)
+	if err != nil {
 		return web.Fail(err)
 	}
 
 	return auth.RedirectIntendedRoute("dashboard")
 }
 ```
+
+Laravel counts each attempt before checking the password and clears the count when the user signs in. The count ignores capitalization and surrounding spaces in the login, but your user provider receives the login as you passed it. If the user reaches the limit, the next attempt returns a validation error on the login field telling them how many seconds to wait.
+
+If you'd like to choose your own rate limit key or error message, use `auth.Attempt` with [`rate.Attempt` and `rate.Clear`](rate-limiting.md#clearing-attempts).
 
 <a name="remembering-users"></a>
 ### Remembering users
@@ -735,7 +727,7 @@ func User(r *web.Request) (*models.User, error) {
 	}
 	sum := sha256.Sum256([]byte(token))
 
-	user, err := model.Query[models.User]().Where("api_token", "=", hex.EncodeToString(sum[:])).First(r)
+	user, err := model.Query[models.User]().WhereEq("api_token", hex.EncodeToString(sum[:])).First(r)
 
 	return auth.Found(&user, err)
 }

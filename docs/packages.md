@@ -297,7 +297,7 @@ func (q *Quotes) Register(app *laravel.Registrar) error {
 	env := app.Env()
 	cfg := Config{
 		Header: env.Bool("INSPIRE_HEADER", true),
-		Quotes: strings.FieldsFunc(env.String("INSPIRE_QUOTES", ""), func(c rune) bool {
+		Quotes: strings.FieldsFunc(env.String("INSPIRE_QUOTES"), func(c rune) bool {
 			return c == '|'
 		}),
 	}

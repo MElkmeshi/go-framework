@@ -145,13 +145,13 @@ import (
 )
 
 func Show(r *web.Request) *web.Response {
-	post, err := model.FromRoute[models.Post](r, "post")
+	post, err := model.FromRoute[models.Post](r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	// "http://example.com/posts/42/comments"
-	comments, err := urls.Route(r, "posts.comments.index", "post", &post)
+	comments, err := urls.Route(r, "posts.comments.index", &post)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -179,7 +179,7 @@ func (c Category) String() string {
 }
 
 // "http://example.com/articles/engineering"
-link, err := urls.Route(r, "articles.category", "category", Engineering)
+link, err := urls.Route(r, "articles.category", Engineering)
 ```
 
 <a name="urls-for-paths"></a>
@@ -231,7 +231,7 @@ To create a signed URL to a route, call `urls.SignedRoute`, which accepts the sa
 import "go.laravel.com/urls"
 
 // "http://example.com/unsubscribe/1?signature=…"
-link, err := urls.SignedRoute(r, "unsubscribe", "user", 1)
+link, err := urls.SignedRoute(r, "unsubscribe", 1)
 ```
 
 If the link should expire after a period of time (like a temporary invoice download), use `urls.TemporarySignedRoute` with how long the link should work. If the link should instead stop working at a specific time (for example, a payment link that expires when the invoice falls due), use `urls.TemporarySignedRouteUntil` with that time:
@@ -239,9 +239,9 @@ If the link should expire after a period of time (like a temporary invoice downl
 ```go
 import "time"
 
-download, err := urls.TemporarySignedRoute(r, "invoices.download", 30*time.Minute, "invoice", 42)
+download, err := urls.TemporarySignedRoute(r, "invoices.download", 30*time.Minute, 42)
 
-payment, err := urls.TemporarySignedRouteUntil(r, "invoices.pay", invoice.DueAt, "invoice", invoice.ID)
+payment, err := urls.TemporarySignedRouteUntil(r, "invoices.pay", invoice.DueAt, &invoice)
 ```
 
 Laravel signs URLs using your application's `APP_KEY`, so signing fails if `APP_KEY` isn't set. Signed URLs also reserve the `signature` and `expires` query parameters, so avoid using those names for your own route or query parameters.

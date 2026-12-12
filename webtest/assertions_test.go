@@ -223,9 +223,16 @@ func TestAssertInertiaMatchesLeavesTopLevelPropsOpen(t *testing.T) {
 		io.WriteString(w, `<script type="application/json" data-page="app">{"component":"Users/Index","props":{"errors":{},"users":[{"id":1,"name":"Taylor","password":"secret"}]}}</script>`)
 	})
 
-	webtest.New(t, page).Get("/users").AssertInertiaMatches(func(props *webtest.JSON) {
-		props.Count("users", 1).First("users", func(user *webtest.JSON) { user.Equals("name", "Taylor").Etc() })
-	})
+	webtest.New(t, page).Get("/users").
+		AssertPropCount("users", 1).
+		AssertPropCount("users.0", 3).
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.First("users", func(user *webtest.JSON) { user.Equals("name", "Taylor").Etc() })
+		})
+
+	wantFailures(t, func(t testing.TB) {
+		webtest.New(t, page).Get("/users").AssertPropCount("users", 2)
+	}, `want "users" in the Inertia page's props to have 2 items, but it has 1`)
 
 	wantFailures(t, func(t testing.TB) {
 		webtest.New(t, page).Get("/users").AssertInertiaMatches(func(props *webtest.JSON) {

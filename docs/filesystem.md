@@ -100,11 +100,11 @@ To reach a Laravel Cloud bucket from outside Laravel Cloud (during local develop
 ```go
 cfg.Filesystems.Disks["avatars"] = config.CloudDisk{
 	Bucket:   "avatars",
-	Endpoint: env.String("CLOUD_BUCKET_ENDPOINT", ""),
+	Endpoint: env.String("CLOUD_BUCKET_ENDPOINT"),
 	URL:      "https://avatars.laravel.cloud",
 	Credentials: config.AWSCredentials{
-		AccessKeyID:     env.String("CLOUD_BUCKET_KEY", ""),
-		SecretAccessKey: env.String("CLOUD_BUCKET_SECRET", ""),
+		AccessKeyID:     env.String("CLOUD_BUCKET_KEY"),
+		SecretAccessKey: env.String("CLOUD_BUCKET_SECRET"),
 	},
 }
 ```
@@ -143,8 +143,8 @@ cfg.Filesystems.Disks["documents"] = config.S3Disk{
 	PathStyle: true,
 	URL:       "https://documents.example.com",
 	Credentials: config.AWSCredentials{
-		AccessKeyID:     env.String("DOCS_AWS_ACCESS_KEY_ID", ""),
-		SecretAccessKey: env.String("DOCS_AWS_SECRET_ACCESS_KEY", ""),
+		AccessKeyID:     env.String("DOCS_AWS_ACCESS_KEY_ID"),
+		SecretAccessKey: env.String("DOCS_AWS_SECRET_ACCESS_KEY"),
 	},
 }
 ```

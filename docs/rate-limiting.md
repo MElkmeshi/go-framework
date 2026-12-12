@@ -257,9 +257,9 @@ _, err := rate.Attempt(r, fmt.Sprintf("messages:%d", user.ID), rate.PerMinute(5)
 <a name="clearing-attempts"></a>
 ### Clearing attempts
 
-Sometimes a successful action should reset a client's rate limit. On a login form, for example, you want to throttle repeated wrong passwords and clear the count once the user logs in. Call `rate.Attempt` before checking the password so concurrent requests can't slip past the limit while passwords are being verified, then call `rate.Clear` after login succeeds.
+Sometimes a successful action should reset a client's rate limit. For example, [`auth.AttemptThrottled`](authentication.md#throttling-login-attempts) clears the count for the login and IP address as soon as the user signs in.
 
-This login handler allows 5 failed attempts per minute for each email address and IP address, and clears the count once the user logs in:
+If you'd like to write your own message for users who reach the limit, call `rate.Attempt` before `auth.Attempt` so concurrent requests count while Laravel checks the passwords. Then call `rate.Clear` after login succeeds:
 
 ```go
 package sessions
@@ -295,13 +295,13 @@ func Store(r *web.Request) *web.Response {
 
 	limit := rate.PerMinute(5)
 
-	key := "login:" + strings.ToLower(form.Email) + "|" + r.IP()
+	key := "login:" + strings.ToLower(strings.TrimSpace(form.Email)) + "|" + r.IP()
 
 	if _, err := rate.Attempt(r, key, limit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 			return web.Fail(tooMany.On(
 				"email",
-				"Too many login attempts. Please try again in :seconds seconds.",
+				"Please wait :seconds seconds before signing in again.",
 			))
 		}
 

@@ -212,7 +212,7 @@ func Map[T, R any](ctx context.Context, items []T, limit int, fn func(ctx contex
 // concurrent work that produces no result slice:
 //
 //	err := task.Each(r, emails, 5, func(ctx context.Context, email string) error {
-//		return mail.Send(ctx, email, welcome)
+//		return mail.To(mail.Addr(email)).Send(ctx, welcome)
 //	})
 //
 // Each panics if limit is less than 1.

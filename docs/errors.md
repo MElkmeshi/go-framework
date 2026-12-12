@@ -62,7 +62,7 @@ import (
 )
 
 func Show(r *web.Request) *web.Response {
-	user, err := model.FromRoute[models.User](r, "user")
+	user, err := model.FromRoute[models.User](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -189,7 +189,7 @@ If your application uses Inertia, a `Respond` method may also render an error as
 Low-level errors like `connection refused` rarely explain what your application was doing when they happened. To attach context for your logs, wrap the error with `fmt.Errorf` and `%w`:
 
 ```go
-post, err := model.FromRoute[models.Post](r, "post")
+post, err := model.FromRoute[models.Post](r)
 if err != nil {
 	return web.Fail(fmt.Errorf("loading post %s for editing: %w", r.PathValue("post"), err))
 }
@@ -217,7 +217,7 @@ import (
 )
 
 func Destroy(r *web.Request) *web.Response {
-	post, err := model.FromRoute[models.Post](r, "post")
+	post, err := model.FromRoute[models.Post](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -328,7 +328,7 @@ import (
 )
 
 func Show(r *web.Request) *web.Response {
-	product, err := model.FromRoute[models.Product](r, "product")
+	product, err := model.FromRoute[models.Product](r)
 	if err != nil {
 		return web.Fail(err)
 	}

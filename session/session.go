@@ -162,6 +162,16 @@ func (s *Session) Value[T any](key string) (T, bool) {
 	return decodeValue[T](s.Get(key))
 }
 
+// ValueOr reads key as T, returning fallback if the key is missing, nil, or
+// cannot be decoded into T. A stored zero value takes precedence over fallback.
+func (s *Session) ValueOr[T any](key string, fallback T) T {
+	if value, ok := s.Value[T](key); ok {
+		return value
+	}
+
+	return fallback
+}
+
 func decodeValue[T any](value any) (T, bool) {
 	var zero T
 	if value == nil {
