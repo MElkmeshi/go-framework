@@ -595,6 +595,30 @@ func TestStartOnceStartsOneRunPerKeyUntilItEnds(t *testing.T) {
 	}
 }
 
+func TestWorkflowRunsReturnsTheNewestMatchesUpToTheLimit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx := workflowClient(t, signupFlow{}).Context()
+		var ids []workflow.RunID
+		for range 51 {
+			time.Sleep(time.Millisecond) // Give each run ID a distinct timestamp.
+			id, err := workflow.Start(ctx, signupFlow{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, id)
+		}
+
+		runs, err := workflow.Runs(ctx, workflow.Filter{})
+		if err != nil || len(runs) != 50 || runs[0].ID != ids[50] || runs[49].ID != ids[1] {
+			t.Fatalf("Runs returned %d runs, %v, want the newest 50", len(runs), err)
+		}
+		runs, err = workflow.Runs(ctx, workflow.Filter{Limit: 51})
+		if err != nil || len(runs) != 51 || runs[50].ID != ids[0] {
+			t.Fatalf("Runs with limit 51 returned %d runs, %v, want all 51", len(runs), err)
+		}
+	})
+}
+
 func TestStartAttributesSelectRunsAndPurgeDeletesTheirData(t *testing.T) {
 	client := workflowClient(t, signupFlow{})
 	ctx := client.Context()
@@ -608,13 +632,13 @@ func TestStartAttributesSelectRunsAndPurgeDeletesTheirData(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	runs, err := workflow.From(ctx).Store().List(ctx, workflow.Filter{Attributes: map[string]string{"team": "7"}})
-	if err != nil || len(runs) != 1 || runs[0].ID != kept {
-		t.Fatalf("List returned %v, %v, want the team's run", runs, err)
+	runs, err := workflow.Runs(ctx, workflow.Filter{Attributes: map[string]string{"team": "7"}, Limit: 1})
+	if err != nil || len(runs) != 1 || runs[0].ID != kept || runs[0].Attributes["team"] != "7" || runs[0].WakeAt.IsZero() {
+		t.Fatalf("Runs returned %v, %v, want the team's sleeping run", runs, err)
 	}
-	failed, err := workflow.From(ctx).Store().List(ctx, workflow.Filter{Status: workflow.Failed, Workflow: "signup"})
-	if err != nil || len(failed) != 1 || failed[0].ID != purged {
-		t.Fatalf("List returned %v, %v, want the failed run", failed, err)
+	failed, err := workflow.Runs(ctx, workflow.Filter{Status: workflow.Failed, Workflow: "signup"})
+	if err != nil || len(failed) != 1 || failed[0].ID != purged || !failed[0].WakeAt.IsZero() {
+		t.Fatalf("Runs returned %v, %v, want the failed run", failed, err)
 	}
 
 	info, _, _ := workflow.Find(ctx, purged)
@@ -763,7 +787,8 @@ func TestTheWorkflowCommandsListShowCancelRetryAndPruneRuns(t *testing.T) {
 	client.Command("workflow:list").AssertSuccessful().
 		AssertOutputContains(string(sleeping)).AssertOutputContains(string(failed)).AssertOutputContains(string(waiting))
 	client.Command("workflow:list --status failed --json").AssertSuccessful().
-		AssertOutputContains(`"id":"` + string(failed) + `"`).AssertOutputMissing(string(sleeping))
+		AssertOutputContains(`"id":"` + string(failed) + `"`).AssertOutputMissing(string(sleeping)).
+		AssertOutputMissing(`"steps"`).AssertOutputMissing(`"input"`).AssertOutputMissing(`"error"`)
 	client.Command("workflow:list --attribute team=7").AssertSuccessful().
 		AssertOutputContains(string(sleeping)).AssertOutputMissing(string(failed))
 	client.Command("workflow:list --status sleeping").AssertFailed()

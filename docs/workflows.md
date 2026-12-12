@@ -956,6 +956,26 @@ func Show(r *web.Request) *web.Response {
 
 A `RunInfo` has the run's `Status`, its `Steps` with their tries and times, its `Output` as JSON, its `Error`, and its `Attributes`. Its `WaitingFor` method returns the tokens the run waits for, and a wait's `StepInfo.TimedOut` tells a wait that timed out from one that a resume answered.
 
+You may use `workflow.Runs` to read all recent runs, newest first. By default, Laravel returns up to 50 matches. Set `Limit` to request more or fewer runs. For example, this handler returns the last ten failed checkouts for a tenant:
+
+```go
+func FailedCheckouts(r *web.Request) *web.Response {
+	runs, err := workflow.Runs(r, workflow.Filter{
+		Workflow:   "orders.checkout",
+		Status:     workflow.Failed,
+		Attributes: map[string]string{"tenant": "acme"},
+		Limit:      10,
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(runs)
+}
+```
+
+Each `workflow.RunSummary` includes the run's ID, workflow name, status, attributes, and timestamps. Pass its ID to `workflow.Find` when you need the details.
+
 To stop a run, call `workflow.Cancel`, which `workflow:cancel` calls too. A step that's running finishes, and no step starts after it. Laravel dispatches `workflow.RunCancelled` with the reason you give, which also shows in `workflow:show` and `RunInfo.Error`:
 
 ```go
