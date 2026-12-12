@@ -636,6 +636,13 @@ newest := db.Table("comments").
 
 To read the current page from the request and generate pagination links automatically, use `Paginate` instead. To learn more, check out the [pagination](pagination.md) guide.
 
+If you reuse a paged query for an export, call `WithoutLimit` to remove the row limit and `Offset(0)` to start at the first row. The original query still returns the requested page:
+
+```go
+page := db.Table("users").OrderBy("id").ForPage(3, 15)
+allUsers := page.WithoutLimit().Offset(0)
+```
+
 <a name="conditional-clauses"></a>
 ## Conditional clauses
 
