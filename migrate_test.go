@@ -232,6 +232,36 @@ func TestMigrateCreatesAMissingDatabase(t *testing.T) {
 	}
 }
 
+func TestMakeMigrationMovesThePrefixPastSecondsOtherMigrationsHave(t *testing.T) {
+	dir := t.TempDir()
+	app := migratingApp(t, dir, "", config.Local, nil)
+
+	migrations := filepath.Join(dir, "database", "migrations")
+	if err := os.MkdirAll(migrations, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	for second, name := range []string{"create_users_table", "create_posts_table", "create_comments_table", "create_tags_table", "create_votes_table"} {
+		taken := now.Add(time.Duration(second-1)*time.Second).Format("2006_01_02_150405") + "_" + name + ".go"
+		if err := os.WriteFile(filepath.Join(migrations, taken), []byte("package migrations\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, _, err := runCommand(t, app, "make:migration", "add_slug_to_posts_table"); err != nil {
+		t.Fatal(err)
+	}
+
+	files, _ := filepath.Glob(filepath.Join(migrations, "2*.go"))
+	last := filepath.Base(files[len(files)-1])
+	if !strings.HasSuffix(last, "_add_slug_to_posts_table.go") {
+		t.Errorf("migrations run in the order %v, want add_slug_to_posts_table last", files)
+	}
+	if shared, _ := filepath.Glob(filepath.Join(migrations, last[:len("2006_01_02_150405")]+"_*.go")); len(shared) != 1 {
+		t.Errorf("add_slug_to_posts_table shares its prefix with %v", shared)
+	}
+}
+
 func TestMakeMigrationWritesTheFileAndListsIt(t *testing.T) {
 	dir := t.TempDir()
 	app := migratingApp(t, dir, "", config.Local, nil)

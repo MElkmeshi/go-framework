@@ -526,7 +526,7 @@ func (a *App) makeMigration(c *console.Console, name, create, table string) erro
 		return fmt.Errorf("a migration named `%s` already exists in `%s`", name, filepath.ToSlash(filepath.Join(migrationsDir, filepath.Base(existing[0]))))
 	}
 
-	migration := time.Now().UTC().Format("2006_01_02_150405") + "_" + name
+	migration := migrationPrefix(dir, time.Now().UTC()) + "_" + name
 	list, err := addToAll(
 		filepath.Join(dir, "migrations.go"),
 		filepath.ToSlash(filepath.Join(migrationsDir, "migrations.go")),
@@ -550,6 +550,19 @@ func (a *App) makeMigration(c *console.Console, name, create, table string) erro
 	c.Success("Migration created at `" + filepath.ToSlash(filepath.Join(migrationsDir, migration+".go")) + "`.")
 
 	return nil
+}
+
+// migrationPrefix returns t as a migration's prefix, a second later for each
+// second a migration in dir already has, so migrations made in the same second
+// still run in the order they were made.
+func migrationPrefix(dir string, t time.Time) string {
+	for {
+		prefix := t.Format("2006_01_02_150405")
+		if taken, _ := filepath.Glob(filepath.Join(dir, prefix+"_*.go")); len(taken) == 0 {
+			return prefix
+		}
+		t = t.Add(time.Second)
+	}
 }
 
 // An allList is a Go file with an entry added to its All list. created
