@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -233,32 +234,34 @@ func TestMigrateCreatesAMissingDatabase(t *testing.T) {
 }
 
 func TestMakeMigrationMovesThePrefixPastSecondsOtherMigrationsHave(t *testing.T) {
-	dir := t.TempDir()
-	app := migratingApp(t, dir, "", config.Local, nil)
+	for _, base := range []string{t.TempDir(), filepath.Join(t.TempDir(), "app[1]")} {
+		app := migratingApp(t, base, "", config.Local, nil)
+		app.clock.StopAt(time.Date(2026, time.December, 13, 10, 53, 18, 0, time.UTC))
 
-	migrations := filepath.Join(dir, "database", "migrations")
-	if err := os.MkdirAll(migrations, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now().UTC()
-	for second, name := range []string{"create_users_table", "create_posts_table", "create_comments_table", "create_tags_table", "create_votes_table"} {
-		taken := now.Add(time.Duration(second-1)*time.Second).Format("2006_01_02_150405") + "_" + name + ".go"
-		if err := os.WriteFile(filepath.Join(migrations, taken), []byte("package migrations\n"), 0o644); err != nil {
+		for _, name := range []string{"create_posts_table", "add_slug_to_posts_table", "add_author_to_posts_table"} {
+			if _, _, err := runCommand(t, app, "make:migration", name); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		entries, err := os.ReadDir(filepath.Join(base, "database", "migrations"))
+		if err != nil {
 			t.Fatal(err)
 		}
-	}
-
-	if _, _, err := runCommand(t, app, "make:migration", "add_slug_to_posts_table"); err != nil {
-		t.Fatal(err)
-	}
-
-	files, _ := filepath.Glob(filepath.Join(migrations, "2*.go"))
-	last := filepath.Base(files[len(files)-1])
-	if !strings.HasSuffix(last, "_add_slug_to_posts_table.go") {
-		t.Errorf("migrations run in the order %v, want add_slug_to_posts_table last", files)
-	}
-	if shared, _ := filepath.Glob(filepath.Join(migrations, last[:len("2006_01_02_150405")]+"_*.go")); len(shared) != 1 {
-		t.Errorf("add_slug_to_posts_table shares its prefix with %v", shared)
+		var files []string
+		for _, entry := range entries {
+			if entry.Name() != "migrations.go" {
+				files = append(files, entry.Name())
+			}
+		}
+		want := []string{
+			"2026_12_13_105318_create_posts_table.go",
+			"2026_12_13_105319_add_slug_to_posts_table.go",
+			"2026_12_13_105320_add_author_to_posts_table.go",
+		}
+		if !slices.Equal(files, want) {
+			t.Errorf("in %s, migrations are %v, want %v", base, files, want)
+		}
 	}
 }
 

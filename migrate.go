@@ -526,7 +526,11 @@ func (a *App) makeMigration(c *console.Console, name, create, table string) erro
 		return fmt.Errorf("a migration named `%s` already exists in `%s`", name, filepath.ToSlash(filepath.Join(migrationsDir, filepath.Base(existing[0]))))
 	}
 
-	migration := migrationPrefix(dir, time.Now().UTC()) + "_" + name
+	prefix, err := migrationPrefix(dir, a.clock.Now().UTC())
+	if err != nil {
+		return err
+	}
+	migration := prefix + "_" + name
 	list, err := addToAll(
 		filepath.Join(dir, "migrations.go"),
 		filepath.ToSlash(filepath.Join(migrationsDir, "migrations.go")),
@@ -555,11 +559,25 @@ func (a *App) makeMigration(c *console.Console, name, create, table string) erro
 // migrationPrefix returns t as a migration's prefix, a second later for each
 // second a migration in dir already has, so migrations made in the same second
 // still run in the order they were made.
-func migrationPrefix(dir string, t time.Time) string {
+func migrationPrefix(dir string, t time.Time) (string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+
+	const layout = "2006_01_02_150405"
+	taken := make(map[string]bool, len(entries))
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.IsDir() && len(name) > len(layout) && name[len(layout)] == '_' && strings.HasSuffix(name, ".go") {
+			taken[name[:len(layout)]] = true
+		}
+	}
+
 	for {
-		prefix := t.Format("2006_01_02_150405")
-		if taken, _ := filepath.Glob(filepath.Join(dir, prefix+"_*.go")); len(taken) == 0 {
-			return prefix
+		prefix := t.Format(layout)
+		if !taken[prefix] {
+			return prefix, nil
 		}
 		t = t.Add(time.Second)
 	}
